@@ -1,0 +1,128 @@
+# import cv2
+# import os
+# import numpy as np
+
+# # Paths
+# video_path = "video.mov"
+# images_folder = "images_to_match"
+
+# # Load templates and convert to grayscale
+# image_files = [os.path.join(images_folder, f) for f in os.listdir(images_folder) if f.endswith(('.jpg','.png'))]
+# templates = [cv2.imread(f) for f in image_files]
+# templates_gray = [cv2.cvtColor(t, cv2.COLOR_BGR2GRAY) for t in templates]
+
+# # Open video
+# cap = cv2.VideoCapture(video_path)
+# frame_count = 0
+# frame_skip = 5   # check every 5 frames
+
+# while True:
+#     ret, frame = cap.read()
+#     if not ret:
+#         break
+#     frame_count += 1
+
+#     if frame_count % frame_skip != 0:
+#         cv2.imshow("Video Matches", frame)
+#         if cv2.waitKey(1) & 0xFF == ord('q'):
+#             break
+#         continue
+
+#     # Crop frame
+#     height, width = frame.shape[:2]
+#     frame_crop = frame[250:height-210, 30:width-115]
+#     frame_draw = frame_crop.copy()
+
+#     # Convert cropped frame to grayscale
+#     frame_gray = cv2.cvtColor(frame_crop, cv2.COLOR_BGR2GRAY)
+
+#     for idx, template_gray in enumerate(templates_gray):
+#         h, w = template_gray.shape
+
+#         # Template matching without resizing
+#         res = cv2.matchTemplate(frame_gray, template_gray, cv2.TM_CCOEFF_NORMED)
+#         _, max_val, _, max_loc = cv2.minMaxLoc(res)
+
+#         if max_val > 0.95:
+#             top_left = max_loc
+#             bottom_right = (top_left[0] + w, top_left[1] + h)
+#             cv2.rectangle(frame_draw, top_left, bottom_right, (0,255,0), 3)
+#             cv2.putText(frame_draw, f"Matched: {os.path.basename(image_files[idx])}",
+#                         (top_left[0], top_left[1]-10), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,0), 2)
+
+#     # Show live video
+#     cv2.imshow("Video Matches", frame_draw)
+
+#     if cv2.waitKey(1) & 0xFF == ord('q'):
+#         break
+
+# cap.release()
+# cv2.destroyAllWindows()
+import cv2
+import os
+import numpy as np
+
+# Paths
+video_path = "video.mov"
+images_folder = "images_to_match"
+
+# Load templates and convert to grayscale
+image_files = [os.path.join(images_folder, f) for f in os.listdir(images_folder) if f.endswith(('.jpg','.png', '.PNG'))]
+templates = [cv2.imread(f) for f in image_files]
+templates_gray = [cv2.cvtColor(t, cv2.COLOR_BGR2GRAY) for t in templates]
+
+# Open video
+cap = cv2.VideoCapture(video_path)
+frame_count = 0
+frame_skip = 5  # check every 5 frames
+
+while True:
+    ret, frame = cap.read()
+    if not ret:
+        break
+    frame_count += 1
+
+    # Crop frame
+    height, width = frame.shape[:2]
+    frame_crop = frame[250:height-210, 30:width-115]
+    frame_draw = frame_crop.copy()
+
+    # Convert cropped frame to grayscale
+    frame_gray = cv2.cvtColor(frame_crop, cv2.COLOR_BGR2GRAY)
+
+    # Skip some frames for speed
+    if frame_count % frame_skip != 0:
+        cv2.imshow("Cropped Video Matches", frame_draw)
+        if cv2.waitKey(10) & 0xFF == ord('q'):  # slightly longer waitKey
+            break
+        continue
+
+    # Template matching on cropped frame
+    for idx, template_gray in enumerate(templates_gray):
+        h, w = template_gray.shape
+
+        if h > frame_gray.shape[0] or w > frame_gray.shape[1]:
+            continue
+
+        res = cv2.matchTemplate(frame_gray, template_gray, cv2.TM_CCOEFF_NORMED)
+        _, max_val, _, max_loc = cv2.minMaxLoc(res)
+        # cv2.imshow("Template", template_gray)
+        # cv2.imshow("Frame Gray", frame_gray)
+        if max_val > 0.92:
+            top_left = max_loc
+            bottom_right = (top_left[0] + w, top_left[1] + h)
+
+            # Draw rectangle and text live
+            cv2.rectangle(frame_draw, top_left, bottom_right, (0, 255, 0), 3)
+            cv2.putText(frame_draw, f"Matched: {os.path.basename(image_files[idx])}",
+                        (top_left[0], max(top_left[1]-10, 0)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,0), 2)
+
+    # Show only the cropped region
+    cv2.imshow("Cropped Video Matches", frame_draw)
+    # Wait a bit to refresh GUI
+    if cv2.waitKey(10) & 0xFF == ord('q'):
+        break
+
+cap.release()
+cv2.destroyAllWindows()

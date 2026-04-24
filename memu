@@ -1,0 +1,92 @@
+from time import time
+
+import cv2
+import os
+import numpy as np
+import pyautogui
+import time
+
+#Alliance tech = 0
+#Alliance VS = 1
+mode = 0
+
+# # Paths
+# video_path = "video.mov"
+if mode == 0:
+    images_folder = "sciNum"
+    name_folder = "sciName"
+# images_folder = "output"
+
+# # Load templates and convert to grayscale
+image_files_num = [os.path.join(images_folder, f) for f in os.listdir(images_folder) if f.endswith(('.jpg','.png', '.PNG'))]
+templates_num = [cv2.imread(f) for f in image_files_num]
+templates_gray_num = [cv2.cvtColor(t, cv2.COLOR_BGR2GRAY) for t in templates_num]
+
+
+image_files_name = [os.path.join(name_folder, f) for f in os.listdir(name_folder) if f.endswith(('.jpg','.png', '.PNG'))]
+templates_name = [cv2.imread(f) for f in image_files_name]
+templates_name_gray = [cv2.cvtColor(t, cv2.COLOR_BGR2GRAY) for t in templates_name]
+
+# # Open video
+# cap = cv2.VideoCapture(video_path)
+# frame_count = 0
+# frame_skip = 5  # check every 5 frames
+
+
+while cv2.waitKey(0) & 0xFF == ord('w'):
+    frame = cv2.cvtColor(np.array(pyautogui.screenshot()), cv2.COLOR_RGB2BGR)
+
+    # Crop frame
+    height, width = frame.shape[:2]
+    if mode == 0:
+        frame_crop = frame[255:height-300, 694:width-710]
+    # frame_crop = frame[250:height-210, 30:width-115]
+    frame_draw = frame_crop.copy()
+
+    # Convert cropped frame to grayscale
+    frame_gray = cv2.cvtColor(frame_crop, cv2.COLOR_BGR2GRAY)
+
+    # Template matching on cropped frame
+    for idx, template_gray in enumerate(templates_gray_num):
+        h, w = template_gray.shape
+
+        if h > frame_gray.shape[0] or w > frame_gray.shape[1]:
+            continue
+
+        res = cv2.matchTemplate(frame_gray, template_gray, cv2.TM_CCOEFF_NORMED)
+        _, max_val, _, max_loc = cv2.minMaxLoc(res)
+        # cv2.imshow("Template", template_gray)
+        # cv2.imshow("Frame Gray", frame_gray)
+        if max_val > 0.92:
+            top_left = max_loc
+            bottom_right = (top_left[0] + w, top_left[1] + h)
+
+            # Draw rectangle and text live
+            cv2.rectangle(frame_draw, top_left, bottom_right, (0, 255, 0), 3)
+            cv2.putText(frame_draw, f"Matched: {os.path.basename(image_files_num[idx])}",
+                        (top_left[0], max(top_left[1]-10, 0)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0,255,0), 2)
+            for idxn, template_gray_name in enumerate(templates_name_gray):
+                h, w = template_gray_name.shape
+
+                if h > frame_gray.shape[0] or w > frame_gray.shape[1]:
+                    continue
+
+                res = cv2.matchTemplate(frame_gray, template_gray_name, cv2.TM_CCOEFF_NORMED)
+                _, max_val, _, max_loc = cv2.minMaxLoc(res)
+                if max_val > 0.92:
+                    top_left = max_loc
+                    bottom_right = (top_left[0] + w, top_left[1] + h)
+                    cv2.rectangle(frame_draw, top_left, bottom_right, (255, 0, 0), 3)
+                    # cv2.putText(frame_draw, f"Matched: {os.path.basename(image_files_name[idx])}",
+                    #             (top_left[0], max(top_left[1]-10, 0)),
+                    #             cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255,0,0), 2)
+                    cv2.putText(frame_draw, f"Matched: {os.path.basename(image_files_num[idx])}",
+                                (top_left[0], max(top_left[1]-10, 0)),
+                                cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255,0,0), 2)
+    # Show only the cropped region
+    cv2.imshow("Cropped Video Matches", frame_draw)
+    # Wait a bit to refresh GUI
+    if cv2.waitKey(10) & 0xFF == ord('q'):
+        break
+cv2.destroyAllWindows()
